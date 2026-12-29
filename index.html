@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Punch and Jupiter mileage</title>
+<meta name="claude:search" content="Mileage tracker and fuel log for two vehicles, a Punch car and a Jupiter 125 scooter. Add each petrol fill with date, litres, odometer reading, driving type, AC and load, and see average, highest and lowest km per litre, total km, monthly distance, running cost and a searchable fill table. Blue and marigold panels with photos of the car and the scooter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171b);--ink:light-dark(#14181f,#f1f2f4);--mute:light-dark(#59616e,#a5abb6);--line:light-dark(#dcdfe4,#343840);--soft:light-dark(#f3f4f6,#1f2228);--blue:light-dark(#1f5fd0,#4a86ee);--org:light-dark(#c9660a,#cf7a14);--bad:light-dark(#b3261e,#ff8a80);--P:light-dark(#1f5fd0,#1b4a9f);--J:light-dark(#ffb224,#e8a01c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.n{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;cursor:pointer}
+button:hover{background:var(--soft)}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.go:hover{opacity:.88}
+:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:0 14px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline-offset:-4px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-block:16px}
+.top h1{font-size:32px;margin-right:auto}
+.note{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding-bottom:12px;color:var(--mute);font-size:15px}
+.note button{min-height:44px;padding:0 4px;border:0;background:none;text-decoration:underline;color:var(--ink)}
+</style>
+<header class="wrap">
+  <div class="top"><h1>Mileage log</h1>
+    <div class="seg" id="period" role="group" aria-label="Period"><button data-m="0" aria-pressed="true">All time</button><button data-m="6" aria-pressed="false">6 months</button><button data-m="3" aria-pressed="false">3 months</button></div>
+  </div>
+  <div class="note" id="demo" hidden><span>Sample fills are showing so you can see it working.</span><button id="clear">Clear sample data</button></div>
+  <div class="note" id="status" role="status">Loading your fills…</div>
+</header>
+
+<style>
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.veh{padding:0 max(16px,3vw) 28px;display:flex;flex-direction:column}
+.veh.p{background:var(--P);color:#fff}.veh.j{background:var(--J);color:#1d1500}
+.veh h2{font-size:clamp(28px,4vw,40px)}
+.veh img{display:block;width:calc(100% + 2*max(16px,3vw));max-width:none;height:clamp(150px,21.4vw,300px);margin:0 calc(-1*max(16px,3vw)) 22px;object-fit:cover}.j img{object-fit:contain;background:#f4f4f4;padding-block:10px}
+.avg{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.avg .n{font-size:clamp(56px,9vw,104px);letter-spacing:-.02em}
+.avg span:last-child{font-size:17px;font-weight:500}
+.veh dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 20px;padding-top:14px;border-top:2px solid currentColor}
+.veh dt{font-size:14px;font-weight:500;line-height:1.25}.veh dd{margin:2px 0 0}
+.veh dd .n{font-size:clamp(24px,3.2vw,36px);display:block}.veh dd small{font-size:13px;display:block;line-height:1.3}
+.veh button{margin-top:auto;align-self:flex-start;min-height:48px;padding:0 22px;border:0}
+.p button{background:#fff;color:#123a80}.j button{background:#1d1500;color:#fff}
+.veh button:hover{opacity:.88}.veh button:focus-visible{outline-color:currentColor;outline-offset:3px}.p button:focus-visible{outline-color:#ffb224}.j button:focus-visible{outline-color:#1f5fd0}
+@media(max-width:900px){.avg{flex-direction:column;gap:2px}}
+@media(max-width:620px){.duo{grid-template-columns:minmax(0,1fr)}.veh img{height:auto;aspect-ratio:2.35}}
+</style>
+<main>
+<div class="duo">
+  <section class="veh p" aria-labelledby="hp"><img src="punch.webp" width="1316" height="561" alt="Blue Punch with a white roof, side view">
+    <h2 id="hp">Punch</h2>
+    <div class="avg"><span class="n" id="p-avg">–</span><span>km per litre, average</span></div>
+    <dl><div><dt>Total km tracked</dt><dd id="p-km"></dd></div><div><dt>Highest mileage</dt><dd id="p-hi"></dd></div><div><dt>Lowest mileage</dt><dd id="p-lo"></dd></div></dl>
+    <button id="add-punch" data-add="punch">Add Punch fill</button>
+  </section>
+  <section class="veh j" aria-labelledby="hj"><img src="jupiter.webp" width="638" height="443" alt="Mauve Jupiter 125 scooter, side view">
+    <h2 id="hj">Jupiter 125</h2>
+    <div class="avg"><span class="n" id="j-avg">–</span><span>km per litre, average</span></div>
+    <dl><div><dt>Total km tracked</dt><dd id="j-km"></dd></div><div><dt>Highest mileage</dt><dd id="j-hi"></dd></div><div><dt>Lowest mileage</dt><dd id="j-lo"></dd></div></dl>
+    <button id="add-jupiter" data-add="jupiter">Add Jupiter fill</button>
+  </section>
+</div>
+
+<style>
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(24px,4vw,56px);padding-block:36px 12px}
+@media(max-width:620px){.charts{grid-template-columns:minmax(0,1fr)}}
+.charts h2{font-size:28px;padding-bottom:10px;border-bottom:3px solid var(--c)}
+.charts h3{font-size:19px;margin:22px 0 2px}.sub{margin:0 0 8px;color:var(--mute);font-size:14px}
+.cv{position:relative}.cv svg{display:block;width:100%;height:220px;touch-action:pan-y}
+.cv svg text{font:13px Barlow,system-ui,sans-serif;fill:var(--mute)}.cv svg .b{fill:var(--ink);font-weight:600}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:6px;padding:6px 10px;font-size:14px;line-height:1.35;white-space:nowrap}
+.tip b{display:block;font-size:16px}
+.mo{display:grid;grid-template-columns:4.2em minmax(0,1fr) 9.5em;gap:3px 10px;align-items:center;font-size:15px;font-variant-numeric:tabular-nums}
+.mo i{display:block;height:16px;border-radius:0 4px 4px 0;background:var(--c);min-width:2px}
+.mo span:nth-child(3n){text-align:right;white-space:nowrap}.mo em{font-style:normal;color:var(--mute)}
+.facts{margin:20px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.facts div{border-top:1px solid var(--line);padding:10px 0}.facts dt{font-size:14px;color:var(--mute)}.facts dd{margin:0;font-size:22px}.facts small{display:block;font:400 13px/1.4 Barlow,system-ui,sans-serif;color:var(--mute)}
+.none{padding:36px 0;color:var(--mute)}
+</style>
+<div class="wrap charts">
+  <section style="--c:var(--blue)" data-v="punch"><h2>Punch trends</h2><div class="body"></div></section>
+  <section style="--c:var(--org)" data-v="jupiter"><h2>Jupiter 125 trends</h2><div class="body"></div></section>
+</div>
+
+<style>
+.log{padding-block:36px 72px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}.bar h2{font-size:28px;margin-right:auto}
+input,select{height:46px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px;width:100%}
+.bar input{width:225px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th{font-size:14px;font-weight:500;color:var(--mute);text-align:left;border-bottom:2px solid var(--ink);padding:8px;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td .nt{max-width:260px}td small{display:block;color:var(--mute);font-size:13px;white-space:normal}
+.r{text-align:right}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.tag{font-size:13px;font-weight:600;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-right:6px}
+td button{padding:0 8px;border:0;background:none;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:601px) and (max-width:900px){td,th{padding:6px 4px}td:last-child button{display:block;min-height:34px}table{font-size:14px}.tag{display:table;margin:0 0 2px auto}td button{padding:0 5px;font-size:14px}}
+@media(max-width:600px){.bar input{width:100%}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td button{padding:0 16px 0 0}}
+</style>
+<section class="wrap log">
+  <div class="bar"><h2>All fills</h2>
+    <div class="seg" id="vf" role="group" aria-label="Vehicle"><button data-f="" aria-pressed="true">Both</button><button data-f="punch" aria-pressed="false">Punch</button><button data-f="jupiter" aria-pressed="false">Jupiter</button></div>
+    <input id="q" type="search" placeholder="Search month, city, note" aria-label="Search month, driving, load or note">
+    <button id="csv" hidden>Download CSV</button>
+    <button id="backup">Backup</button><button id="restore">Restore</button><input id="rfile" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Vehicle</th><th class="r">Km run</th><th class="r">Petrol</th><th class="r">Mileage</th><th>Driving</th><th class="r">Cost</th><th>Change</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <p class="none" id="empty" hidden></p>
+  <p><button id="more" hidden>Show more</button></p>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+form{padding:22px;display:grid;gap:14px}form h2{font-size:28px}
+label>em:last-child{display:block;font-size:14px;margin-top:3px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+label{font-size:15px;font-weight:500;display:block}label input,label select{margin-top:4px}label em{font-style:normal;font-weight:400;color:var(--mute)}
+.out{background:var(--soft);border-radius:8px;padding:12px 14px;min-height:74px}.out .n{font-size:28px;display:block}
+.err{color:var(--bad);font-weight:500;margin:0}
+.act{display:flex;justify-content:flex-end;gap:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 8px 6px 16px;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px);min-height:52px;z-index:9}
+#toast button{background:none;border:0;color:inherit;text-decoration:underline}
+</style>
+<dialog id="dlg" aria-labelledby="ft"><form id="form" novalidate>
+  <h2 id="ft">Add a fill</h2>
+  <div class="two"><label>Vehicle<select id="f-v"><option value="punch">Punch</option><option value="jupiter">Jupiter 125</option></select></label>
+  <label>Date of this fill<input id="f-date" type="date"></label></div>
+  <label id="nowbox"><span id="nowlab">Odometer now (km)</span><input id="f-now" inputmode="decimal" autocomplete="off"><em id="nowhelp"></em></label>
+  <div class="two"><label>Petrol filled <em>(litres)</em><input id="f-l" inputmode="decimal" autocomplete="off" placeholder="16.96"></label>
+  <label>Price per litre <em>(optional)</em><input id="f-p" inputmode="decimal" autocomplete="off" placeholder="₹"></label></div>
+  <label id="nextbox"><span id="nextlab">Odometer at next fill (km)</span><input id="f-odo" inputmode="decimal" autocomplete="off"><em>Leave empty if you are still using this petrol.</em></label>
+  <div class="two"><label>Driving<select id="f-drive"><option value="">Not set</option><option>City</option><option>Mixed</option><option>Highway</option></select></label>
+  <label>Note <em>(optional)</em><input id="f-n" maxlength="200" autocomplete="off" placeholder="Pump or trip"></label></div>
+  <div class="two" id="carbox"><label>AC<select id="f-ac"><option value="">Not set</option><option>Always on</option><option>Sometimes</option><option>Off</option></select></label>
+  <label>Load<select id="f-load"><option value="">Not set</option><option>1 person</option><option>2 people</option><option>2 + luggage</option><option>3 people</option><option>3 + luggage</option><option>4 people</option><option>4 + luggage</option></select></label></div>
+  <div class="out" id="out" aria-live="polite"></div>
+  <p class="err" id="err" role="alert" hidden></p>
+  <div class="act"><button type="button" id="cancel">Cancel</button><button class="go" id="save">Save fill</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+
+<script>
+/* Saves fills in this browser. Use Backup and Restore to move them to another device. */
+if(!window.claude){
+  const KEY='mileage-fills';let D={},cb;
+  const read=()=>{try{D=JSON.parse(localStorage.getItem(KEY))||{}}catch{D={}}};
+  const em=()=>cb&&cb({docs:Object.entries(D).map(([id,d])=>({id,data:()=>d}))});
+  const change=fn=>{read();fn();localStorage.setItem(KEY,JSON.stringify(D));em()};
+  read();addEventListener('storage',e=>{if(e.key===KEY){read();em()}});
+  const db={collection:()=>({onSnapshot:f=>{cb=f;setTimeout(em)}}),doc:p=>{const id=p.slice(6);return{set:async d=>change(()=>{D[id]=d}),delete:async()=>change(()=>{delete D[id]})}}};
+  const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}};
+  window.claude={use:async n=>n==='db'?db:n==='downloads'?dl:null};
+  window.store={all:()=>D,merge:o=>change(()=>Object.assign(D,o))};
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const V={punch:{name:'Punch',k:'p',c:'var(--blue)',lo:5,hi:30},jupiter:{name:'Jupiter 125',k:'j',c:'var(--org)',lo:25,hi:85}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const f=(n,d=0)=>Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dt=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const day=s=>dt(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const short=s=>dt(s).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const mon=s=>dt(s+'-01').toLocaleDateString('en-IN',{month:'short',year:'2-digit'});
+const num=s=>Number(String(s).replace(/,/g,'').trim());
+
+let db=null,dl=null,fills=[],loaded=false,months=0,vf='',shown=10,editing=null,dateTouched=false;
+
+/* Each fill keeps the odometer at the NEXT fill, as in the owner's sheet. Km = that reading minus the one before.
+   A row with litres null is a starting reading. A fill with no reading yet is still in use. */
+const order=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0);
+function compute(){
+  const out=[];
+  for(const v in V){let prev=null,l=0,no=0;
+    for(const r of fills.filter(r=>r.vehicle===v).sort(order)){
+      const o={...r,mpl:null,km:null,from:prev,no:++no};
+      if(r.litres){l+=r.litres;
+        if(r.odo&&prev!==null&&r.odo>prev){o.km=r.odo-prev;o.mpl=o.km/l;o.sk=o.km;o.sl=l;l=0}
+        out.push(o)}
+      if(r.odo)prev=r.odo}}
+  return out}
+const mine=(v,skip)=>fills.filter(r=>r.vehicle===v&&r.id!==skip).sort(order);
+const openFill=v=>{const a=mine(v),r=a[a.length-1];return r&&r.litres&&!r.odo?r:null};
+const lastOdo=v=>Math.max(0,...mine(v).map(r=>r.odo||0));
+function inPeriod(rows){
+  if(!months)return rows;
+  const d=new Date();d.setHours(0,0,0,0);d.setMonth(d.getMonth()-months);const s=ymd(d);return rows.filter(r=>r.date>=s)}
+function stats(rows){
+  const m=rows.filter(r=>r.mpl),sum=(a,k)=>a.reduce((t,r)=>t+r[k],0),pr=rows.filter(r=>r.price);
+  return{m,km:sum(rows,'km'),l:sum(rows,'litres'),avg:m.length?sum(m,'sk')/sum(m,'sl'):0,
+    hi:m.reduce((a,r)=>!a||r.mpl>a.mpl?r:a,null),lo:m.reduce((a,r)=>!a||r.mpl<a.mpl?r:a,null),
+    cost:pr.reduce((t,r)=>t+r.price*r.litres,0),pn:pr.length,pl:sum(pr,'litres'),n:rows.length,last:rows[rows.length-1]}}
+
+const charts={};
+function draw(){
+  const all=compute(),per=inPeriod(all),best=new Set,worst=new Set;
+  for(const v in V){
+    const rows=per.filter(r=>r.vehicle===v),s=stats(rows),k=V[v].k;
+    if(s.m.length>1){best.add(s.hi.id);worst.add(s.lo.id)}
+    $(k+'-avg').textContent=s.avg?f(s.avg,1):'–';
+    $(k+'-km').innerHTML=`<span class="n">${f(s.km)}</span><small>${s.n} ${s.n===1?'fill':'fills'}${s.n-s.m.length?`, ${s.n-s.m.length} in use`:''}</small>`;
+    for(const[i,r]of[['hi',s.hi],['lo',s.lo]])$(k+'-'+i).innerHTML=r?`<span class="n">${f(r.mpl,1)}</span><small>km/l on ${esc(short(r.date))}</small>`:'<span class="n">–</span>';
+    trends(v,rows,s)}
+  table(per,best,worst);
+  $('demo').hidden=!fills.some(r=>r.demo)}
+
+function trends(v,rows,s){
+  const box=document.querySelector(`section[data-v=${v}] .body`);
+  charts[v]=null;
+  if(!rows.length){box.innerHTML=`<p class="none">${loaded?`No ${V[v].name} fills in this period. Add one to start the charts.`:'Loading…'}</p>`;return}
+  const mm={};for(const r of rows){const k=r.date.slice(0,7);(mm[k]??={km:0,c:0});mm[k].km+=r.km||0;mm[k].c+=(r.price||0)*r.litres}
+  const ks=Object.keys(mm).sort().slice(-12),mx=Math.max(1,...ks.map(k=>mm[k].km));
+  const drive=['City','Mixed','Highway'].map(n=>{const a=s.m.filter(r=>r.driving===n),k=a.reduce((t,r)=>t+r.sk,0);return[n,{k,a:k&&k/a.reduce((t,r)=>t+r.sl,0)}]}).filter(x=>x[1].k),dm=Math.max(1,...drive.map(x=>x[1].a));
+  const last=s.m[s.m.length-1],diff=last?last.mpl-s.avg:0;
+  const facts=[['Petrol used',f(s.l,1)+' l'],['Petrol cost',s.cost?'₹'+f(s.cost)+(s.pn<s.n?`<small>price known for ${s.pn} of ${s.n} fills</small>`:''):'–'],['Cost per km',s.cost&&s.avg?'₹'+f(s.cost/s.pl/s.avg,2)+(s.pn<s.n?`<small>at ₹${f(s.cost/s.pl,2)} a litre</small>`:''):'–'],['Km between fills',s.m.length?f(s.km/s.m.length):'–'],['Latest mileage',last?f(last.mpl,1)+' km/l':'–'],['Latest against average',last?(Math.abs(diff)<.05?'Same':f(Math.abs(diff),1)+(diff>0?' higher':' lower')):'–']];
+  box.innerHTML=`<h3>Mileage at each fill</h3><p class="sub">Km per litre${v==='jupiter'?', fuel blink to blink':''}. Dashed line is the average</p><div class="cv"><svg role="img" aria-label="${V[v].name} mileage at each fill, values are in the table below"></svg><div class="tip" hidden></div></div>
+  ${drive.length?`<h3>Mileage by driving</h3><p class="sub">Average km per litre and distance</p><div class="mo">${drive.map(([n,a])=>`<span>${esc(n)}</span><span><i style="width:${a.a/dm*100}%"></i></span><span><b>${f(a.a,1)}</b> <em>${f(a.k)} km</em></span>`).join('')}</div>`:''}
+  <h3>Distance by month</h3><p class="sub">Km run on petrol filled that month${s.cost?', and cost where known':''}</p><div class="mo">${ks.map(k=>`<span>${esc(mon(k))}</span><span><i style="width:${mm[k].km/mx*100}%"></i></span><span>${f(mm[k].km)} km ${mm[k].c?`<em>₹${f(mm[k].c)}</em>`:''}</span>`).join('')}</div>
+  <dl class="facts">${facts.map(([a,b])=>`<div><dt>${a}</dt><dd class="n">${b}</dd></div>`).join('')}</dl>`;
+  charts[v]={s,svg:box.querySelector('svg'),tip:box.querySelector('.tip')};line(v)}
+
+function line(v){
+  const c=charts[v];if(!c)return;
+  const{svg,tip,s}=c,m=s.m,W=svg.clientWidth,H=220;if(!W)return;
+  if(!m.length){svg.innerHTML=`<text x="0" y="40">Mileage appears once a fill has its next odometer reading.</text>`;return}
+  let a=s.lo.mpl,b=s.hi.mpl;const pad=Math.max((b-a)*.3,1);a-=pad;b+=pad;
+  const L=34,R=14,T=12,B=28,N=m.length-1;
+  const x=r=>N?L+m.indexOf(r)/N*(W-L-R):(L+W-R)/2,y=n=>T+(b-n)/(b-a)*(H-T-B);
+  const st=[1,2,5,10,20].find(q=>(b-a)/q<=5)||50;let g='';
+  for(let n=Math.ceil(a/st)*st;n<=b;n+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="${L-8}" y="${y(n)+4}" text-anchor="end">${n}</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(s.avg)}" y2="${y(s.avg)}" stroke="var(--mute)" stroke-dasharray="5 5" stroke-width="1.5"/>`;
+  g+=`<path d="M${m.map(r=>x(r)+' '+y(r.mpl)).join('L')}" fill="none" stroke="${V[v].c}" stroke-width="2" stroke-linejoin="round"/>`;
+  g+=m.map(r=>`<circle cx="${x(r)}" cy="${y(r.mpl)}" r="${r===s.hi||r===s.lo?6:4}" fill="${V[v].c}" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  const lab=(r,w,dy)=>{const X=x(r),an=X<L+50?'start':X>W-60?'end':'middle';return`<text class="b" x="${X}" y="${y(r.mpl)+dy}" text-anchor="${an}">${w} ${f(r.mpl,1)}</text>`};
+  if(m.length>1&&s.hi!==s.lo)g+=lab(s.hi,'Highest',-11)+lab(s.lo,'Lowest',21);
+  g+=`<text x="${L}" y="${H-6}">${short(m[0].date)}</text>`+(m.length>1?`<text x="${W-R}" y="${H-6}" text-anchor="end">${short(m[m.length-1].date)}</text>`:'')+'<line class="h" y1="12" y2="192" stroke="var(--ink)" visibility="hidden"/>';
+  svg.innerHTML=g;const h=svg.querySelector('.h');
+  svg.onpointermove=svg.onpointerdown=e=>{const px=e.clientX-svg.getBoundingClientRect().left;const r=m.reduce((p,q)=>Math.abs(x(q)-px)<Math.abs(x(p)-px)?q:p);
+    h.setAttribute('x1',x(r));h.setAttribute('x2',x(r));h.setAttribute('visibility','visible');
+    tip.hidden=false;tip.innerHTML=`<b>${f(r.mpl,1)} km/l</b>${esc(day(r.date))}<br>${f(r.sk)} km on ${f(r.sl,2)} l`;
+    const w=tip.offsetWidth;tip.style.left=(x(r)+w+14>W?Math.max(0,x(r)-w-10):x(r)+10)+'px'};
+  svg.onpointerleave=()=>{tip.hidden=true;h.setAttribute('visibility','hidden')}}
+
+let view=[];
+function table(per,best,worst){
+  const q=$('q').value.trim().toLowerCase();
+  view=per.filter(r=>(!vf||r.vehicle===vf)&&(!q||(r.note+' '+r.driving+' '+r.ac+' '+r.load+' '+day(r.date)+' '+dt(r.date).toLocaleDateString('en-IN',{month:'long'})+' '+V[r.vehicle].name).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0));
+  $('rows').innerHTML=view.slice(0,shown).map(r=>`<tr><td>${esc(day(r.date))}${r.est?'<small>approx. date</small>':''}</td><td><span class="dot" style="background:${V[r.vehicle].c}"></span>${V[r.vehicle].name}${r.vehicle==='jupiter'?`<small>Fill ${r.no}</small>`:''}${r.note?`<small class="nt">${esc(r.note)}</small>`:''}</td><td class="r">${r.km?f(r.km,Math.abs(r.km-Math.round(r.km))>.04?1:0)+' km':'In use'}<small>${r.odo?'till '+f(r.odo):r.from?'from '+f(r.from):''}</small></td><td class="r">${f(r.litres,2)} l</td><td class="r">${best.has(r.id)?'<span class="tag">Highest</span>':worst.has(r.id)?'<span class="tag">Lowest</span>':''}${r.mpl?`<b>${f(r.mpl,1)}</b> km/l`:'At next fill'}</td><td>${esc(r.driving)||'–'}<small>${[r.load,r.ac&&'AC '+r.ac.toLowerCase()].filter(Boolean).map(esc).join(', ')}</small></td><td class="r">${r.price?'₹'+f(r.price*r.litres)+`<small>₹${f(r.price,2)}/l</small>`:'–'}</td><td><button data-e="${esc(r.id)}" aria-label="Edit fill of ${esc(day(r.date))}">Edit</button><button data-d="${esc(r.id)}" aria-label="Delete fill of ${esc(day(r.date))}">Delete</button></td></tr>`).join('');
+  [...$('rows').rows].forEach(tr=>[...tr.cells].forEach((c,i)=>c.dataset.l=['Date','Vehicle','Km run','Petrol','Mileage','Driving','Cost','Change'][i]));
+  $('more').hidden=view.length<=shown;$('more').textContent=`Show ${Math.min(20,view.length-shown)} more`;
+  $('empty').hidden=!!view.length||!loaded;$('empty').textContent=fills.length?'No fills match this filter.':'No fills yet. Add your first fill above, or press Restore to load a backup file.';
+  $('csv').hidden=!dl||!view.length}
+
+/* form */
+const F=['v','date','now','l','p','odo','drive','ac','load','n'];
+/* A new fill also closes the last one: the odometer now is that fill's "odometer at next fill". */
+function mode(){
+  const v=$('f-v').value,op=editing?null:openFill(v),first=!editing&&!lastOdo(v)&&!op;
+  $('nowbox').hidden=!(op||first);$('f-now').disabled=!(op||first);
+  $('nowhelp').textContent=op?`This finishes your ${day(op.date)} fill of ${f(op.litres,2)} l. Last reading ${f(lastOdo(v))} km.`:'The meter reading when you fill. Mileage is counted from here.';
+  $('nextbox').hidden=!editing;$('carbox').hidden=v!=='punch';const bl=v==='jupiter';$('nowlab').textContent=bl?'Odometer at fuel blink (km)':'Odometer now (km)';$('nextlab').textContent=bl?'Odometer at next blink (km)':'Odometer at next fill (km)';$('f-l').placeholder=v==='punch'?'16.96':'4.00';
+  return{v,op,first}}
+function openForm(v,id){
+  const r=id&&fills.find(x=>x.id===id);editing=r?r.id:null;dateTouched=!!r;
+  const last=r||mine(v).filter(x=>x.litres).pop()||{},lp=r||mine(v).filter(x=>x.price).pop()||{};
+  $('ft').textContent=r?'Edit fill':'Add a fill';$('save').textContent=r?'Save changes':'Save fill';
+  $('f-v').value=r?r.vehicle:v;$('f-date').max=ymd(new Date());$('f-date').value=r?r.date:ymd(new Date());
+  $('f-now').value='';$('f-l').value=r?r.litres:'';$('f-p').value=lp.price||'';$('f-odo').value=r?.odo||'';$('f-n').value=r?r.note:'';
+  $('f-drive').value=last.driving||'';$('f-ac').value=last.ac||'';$('f-load').value=last.load||'';
+  $('err').hidden=true;mode();preview();$('dlg').showModal();$($('nowbox').hidden?(r&&!r.odo?'f-odo':'f-l'):'f-now').focus()}
+/* reading just before and just after a row */
+function around(v,date,at,id){let a=0,b=Infinity;for(const r of mine(v,id)){if(!r.odo)continue;if(order(r,{date,at})<0)a=r.odo;else{b=r.odo;break}}return[a,b]}
+function preview(){
+  const{v,op}=mode(),l=num($('f-l').value),p=num($('f-p').value),t=[];let m=0,L='';
+  if(op){const n=num($('f-now').value),a=lastOdo(v);if(n>a&&a){m=(n-a)/op.litres;L=`${f(n-a)} km on ${f(op.litres,2)} l, your ${short(op.date)} fill. `}}
+  if(editing){const n=num($('f-odo').value),r=fills.find(x=>x.id===editing),[a]=around(v,$('f-date').value,r?.at||0,editing);if(n>a&&a&&l>0){m=(n-a)/l;L=`${f(n-a)} km on ${f(l,2)} l. `}}
+  if(p>0&&l>0)t.push('₹'+f(p*l)+' for this fill.');
+  if(m&&(m<V[v].lo||m>V[v].hi))t.push('That mileage is unusual. Check the numbers.');
+  $('out').innerHTML=(m?`<span class="n">${f(m,1)} km/l</span>`:'')+esc(L+t.join(' '))||'Mileage for this fill is worked out when you enter the odometer at your next fill.'}
+$('form').addEventListener('input',e=>{if(e.target.id==='f-date')dateTouched=true;$('err').hidden=true;preview()});
+$('cancel').onclick=()=>$('dlg').close();
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const{v,op,first}=mode(),l=num($('f-l').value),ps=$('f-p').value.trim(),p=ps?num(ps):null,today=ymd(new Date()),now=num($('f-now').value),os=$('f-odo').value.trim(),odo=editing&&os?num(os):null;
+  const date=dateTouched?$('f-date').value:today,old=editing&&fills.find(r=>r.id===editing),at=old?.at||Date.now(),[a,b]=around(v,date,at,editing),lo=lastOdo(v);
+  const latest=mine(v).pop();
+  const bad=!db?['','Saved data is not available, so this fill cannot be saved.']:!/^\d{4}-\d\d-\d\d$/.test(date)?['f-date','Choose the date of the fill.']:date>today?['f-date','The date is in the future.']
+    :!editing&&latest&&date<latest.date?['f-date',`Your last ${V[v].name} fill is ${day(latest.date)}. Choose that date or later.`]
+    :(op||first)&&!(now>lo&&now<1e6)?['f-now',lo?`Enter the odometer reading. It must be above ${f(lo)} km, your last reading.`:'Enter the odometer reading in km.']
+    :!(l>0&&l<100)?['f-l','Enter the petrol filled in litres, between 0 and 100.']:p!==null&&!(p>0&&p<1000)?['f-p','Enter the price per litre as a number, or leave it empty.']
+    :odo!==null&&!(odo>a&&odo<b)?['f-odo',`The reading must be above ${f(a)} km${b<Infinity?` and below ${f(b)} km`:''}.`]:null;
+  if(bad){$('err').textContent=bad[1];$('err').hidden=false;if(bad[0])$(bad[0]).focus();return}
+  const doc={vehicle:v,date,odo,litres:l,price:p,driving:$('f-drive').value,ac:v==='punch'?$('f-ac').value:'',load:v==='punch'?$('f-load').value:'',note:$('f-n').value.trim(),at,est:!!old?.est&&old.date===date};
+  const id=editing||'f'+at.toString(36)+Math.random().toString(36).slice(2,6);
+  $('save').disabled=true;
+  try{
+    if(op){const d={...op,odo:now};await db.doc('fills/'+op.id).set(strip(d));put(d);$('f-now').value=''}
+    if(first){const d={vehicle:v,date,odo:now,litres:null,at:at-1};await db.doc('fills/start-'+v).set(d);put({id:'start-'+v,price:null,note:'',driving:'',ac:'',load:'',...d})}
+    await db.doc('fills/'+id).set(doc);put({id,...doc});$('dlg').close();
+    const c=compute().find(r=>r.id===(op?op.id:id));toast(c?.mpl?`Saved. ${short(c.date)} fill gave ${f(c.mpl,1)} km/l`:`${V[v].name} fill saved`)}
+  catch{preview();$('err').textContent='The fill was not saved. Check your connection and try again.';$('err').hidden=false}
+  $('save').disabled=false});
+function put(r){fills=fills.filter(x=>x.id!==r.id).concat(r);draw()}
+
+let tt;
+function toast(msg,undo){const t=$('toast'),b=t.querySelector('button');t.querySelector('span').textContent=msg;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?8000:4000)}
+const strip=({id,...d})=>d;
+async function remove(list,msg){
+  if(!db)return;
+  try{for(const r of list)await db.doc('fills/'+r.id).delete();
+    const ids=new Set(list.map(r=>r.id));fills=fills.filter(r=>!ids.has(r.id));draw();
+    toast(msg,async()=>{try{for(const r of list)await db.doc('fills/'+r.id).set(strip(r));fills=fills.filter(r=>!ids.has(r.id)).concat(list);draw()}catch{toast('Could not bring them back. Try again.')}})}
+  catch{toast('Not deleted. Check your connection and try again.')}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.add)openForm(b.dataset.add);
+  else if(b.dataset.e)openForm('',b.dataset.e);
+  else if(b.dataset.d){const r=fills.find(x=>x.id===b.dataset.d);if(r)remove([r],'Fill deleted')}});
+$('clear').onclick=async e=>{e.target.disabled=true;await remove(fills.filter(r=>r.demo),'Sample data cleared');e.target.disabled=false};
+const pick=(box,b)=>box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+$('period').onclick=e=>{const b=e.target.closest('button');if(b){months=+b.dataset.m;pick($('period'),b);shown=10;draw()}};
+$('vf').onclick=e=>{const b=e.target.closest('button');if(b){vf=b.dataset.f;pick($('vf'),b);shown=10;draw()}};
+$('q').oninput=()=>{shown=10;draw()};$('more').onclick=()=>{shown+=20;draw()};
+$('csv').onclick=async()=>{
+  const c=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+  const t='\ufeffDate,Vehicle,Odometer at next fill,Petrol (l),Km run,Mileage (km/l),Driving,AC,Load,Price per litre,Cost,Note\n'+view.map(r=>[r.date,V[r.vehicle].name,r.odo??'',r.litres,r.km??'',r.mpl?r.mpl.toFixed(2):'',c(r.driving),c(r.ac),c(r.load),r.price??'',r.price?(r.price*r.litres).toFixed(2):'',c(r.note)].join()).join('\n');
+  try{await dl.save({filename:'mileage-log.csv',data:t})}catch{toast('The file was not saved.')}};
+
+$('backup').onclick=()=>claude.use('downloads').then(d=>d.save({filename:'mileage-backup-'+ymd(new Date())+'.json',data:JSON.stringify({app:'mileage-log',fills:store.all()},null,1)}));
+$('restore').onclick=()=>$('rfile').click();
+$('rfile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{const o=JSON.parse(await file.text());if(o.app!=='mileage-log'||!o.fills||typeof o.fills!=='object')throw 0;
+    const good=Object.fromEntries(Object.entries(o.fills).filter(([,x])=>x&&V[x.vehicle]&&/^\d{4}-\d\d-\d\d$/.test(x.date)));
+    store.merge(good);toast(Object.values(good).filter(x=>x.litres).length+' fills restored')}
+  catch{toast('That file could not be restored. Choose a mileage backup file.')}};
+
+const ro=new ResizeObserver(()=>{for(const v in V)line(v)});ro.observe(document.querySelector('.charts'));
+draw();
+
+const say=t=>{$('status').textContent=t;$('status').hidden=!t};
+(async()=>{
+  const timer=setTimeout(()=>{if(!loaded)say('Still connecting to your saved fills…')},10000);
+  db=await window.claude?.use?.('db')??null;
+  if(!db){clearTimeout(timer);say('Saved data is not available here. Open this page on claude.ai while signed in.');return}
+  db.collection('fills').onSnapshot(s=>{
+    clearTimeout(timer);
+    fills=s.docs.map(d=>{const x=d.data();return{id:d.id,vehicle:x.vehicle,date:String(x.date),odo:Number(x.odo)||null,litres:Number(x.litres)||null,price:x.price?Number(x.price):null,note:String(x.note??''),driving:String(x.driving??''),ac:String(x.ac??''),load:String(x.load??''),at:Number(x.at)||0,est:x.est===true,demo:x.demo===true}}).filter(r=>V[r.vehicle]&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.odo||r.litres));
+    loaded=true;say('');draw()},()=>{clearTimeout(timer);say('Could not load your fills. Reload the page to try again.')});
+  dl=await window.claude.use('downloads');if(dl)draw()})();
+
+/* keep a half-typed fill if the page updates */
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>$('dlg').open?{ed:editing,t:dateTouched,h:$('ft').textContent,s:$('save').textContent,x:F.map(k=>$('f-'+k).value)}:{});
+const boot=d=>{if(!d?.x)return;editing=d.ed;dateTouched=d.t;$('ft').textContent=d.h;$('save').textContent=d.s;F.forEach((k,i)=>$('f-'+k).value=d.x[i]??'');preview();$('dlg').showModal()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
